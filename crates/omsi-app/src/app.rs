@@ -307,9 +307,9 @@ impl App {
             &mut self.gfx.instance,
             &window,
             omsi_render::RenderOptions {
-                max_scene: crate::settings::fullscreen_scene_cap(
-                    self.settings.fullscreen,
+                max_scene: self.settings.fullscreen_scene_cap(
                     self.gfx.spanned,
+                    self.args.size == crate::cli::DEFAULT_SIZE,
                     resolution,
                 ),
                 ..self.args.session_settings.render_options(&self.settings)
@@ -1458,6 +1458,19 @@ pub(crate) fn streaming(cx: StreamingCx) {
                 .values()
                 .map(|r| r.vehicle().position),
         );
+        if let Some(lan) = cx.net.lan.as_ref() {
+            // A conductor or walker may be far from the vehicle they left parked.
+            centers.extend(
+                lan.peers()
+                    .filter(|p| p.has_pose && p.pose.walker.is_some())
+                    .filter_map(|p| {
+                        crate::lan_world::peer_streaming_center(
+                            &p.pose,
+                            cx.net.remotes.remotes.contains_key(&p.pose.id),
+                        )
+                    }),
+            );
+        }
     }
     let (Some(streamer), Some(w), Some(r), Some(scene)) = (
         cx.gfx.gfx.streamer.as_mut(),

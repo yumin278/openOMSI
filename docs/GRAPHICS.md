@@ -101,7 +101,7 @@ Limits:
   can shimmer in motion;
 - what the picture does not show (behind the camera, round a corner) is lit without the saloon
   lamps, headlamps, lit windows and the moon;
-- with mX Graphics off, the ground drawn from its albedo picture gets no traced light (as it
+- the ground drawn from its albedo picture gets no traced light (as it
   gets no traced occlusion there), and a graphics card that takes only 16 textures a shader
   stage (the Intel Vulkan profile) has no global illumination.
 
@@ -116,7 +116,7 @@ is shown; anything else reads *Custom*.
 | Preset | Mode | Main changes |
 | --- | --- | --- |
 | **Low** | Vanilla | no MSAA, 75 % render scale, 512 shadows, sun shadows off, 128 mirrors (economical), 300 m view, few small objects, low rain, no puddles |
-| **Medium** | Vanilla+ | the defaults: 4x MSAA, 8x anisotropic, 2048 shadows, 256 mirrors |
+| **Medium** | Vanilla+ | the defaults: 2x MSAA, 8x anisotropic, 2048 shadows, 256 mirrors |
 | **High** | Enhanced | 2x MSAA, street lamps and vehicles cast shadows, low puddles |
 | **Extra** | Enhanced | 4x MSAA, 512 mirrors, cloud shadows, glow of lights, street light Auto, full puddles |
 | **Max** | Enhanced | 16x anisotropic, 4096 shadows, every light casts shadows, mirrors as the picture, 2000 m view and 1500 m objects, street light On |
@@ -173,6 +173,10 @@ turns it off when the graphics card is the limit.
 - **Traffic headlight brightness** (`traffic_headlights`, 0–200 %): other vehicles' headlamp
   glow and beams on the road, in every mode. Your bus and street lamps are not changed.
 - **Night brightness** (`night_brightness`): lifts the night in Enhanced.
+- **Nightmap glow** (`nightmap_glow`, Off to 4): soft glow and blur around surfaces lit by a
+  night map in the main view of Enhanced, like an exterior display, but not a light map or an
+  LED panel's own glow. Off by default; mirrors, photos, off-screen pictures and headset eyes
+  keep their original look.
 - **LED glow** (`led_glow`, 0–15): how bright an LED destination matrix's dots burn, with a halo.
 - **LED mip strength** (`led_mips`, 0–4): how sharp an LED matrix stays. 0 gives the sharpest
   dots and the worst shimmer; 4 is calm; 1.3 keeps the dots a couple of pixels across.
@@ -339,7 +343,7 @@ game asks for first. The others follow, so a machine without it still starts.
 
 | Platform | Automatic tries |
 | --- | --- |
-| Windows | DirectX 12, Vulkan, OpenGL, ANGLE (Vulkan first with a discrete AMD Radeon; with mX Graphics also with a discrete NVIDIA GeForce) |
+| Windows | DirectX 12, Vulkan, OpenGL, ANGLE (Vulkan first with a discrete AMD Radeon) |
 | Linux, Android | Vulkan, then OpenGL |
 | Mac, iPhone, iPad | always Metal |
 
@@ -351,15 +355,6 @@ driver. It is for chips whose DirectX 12, Vulkan and OpenGL drivers are missing 
 HD Graphics 2000–4000, AMD Radeon HD 5000/6000). It is tried last, and only when `libEGL.dll` and
 `libGLESv2.dll` are beside `openomsi.exe`. The Windows x64 package ships them (there is no ARM64
 build). With ANGLE the log names the adapter `ANGLE (…Direct3D11…)`.
-
-### mX Graphics
-
-**mX Graphics (Experimental)** (`mx_graphics`, off by default, from the next start) runs the whole
-game on [mX](https://github.com/openOMSI-org/mX), openOMSI's own graphics library, instead of
-wgpu. With it on, the graphics API also offers DirectX 11 on Windows, Macs without Metal 3 run on
-mX's Metal 2 path, and the upscalers and frame generation are mX's (Intel XeSS among them where its
-DLLs are beside the game). mX has not yet run the game on Windows, Linux or Android graphics
-cards. If the game does not start with it, switch it off in the launcher.
 
 ## Memory and distances
 

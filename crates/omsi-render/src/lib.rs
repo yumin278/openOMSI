@@ -113,6 +113,8 @@ struct PostPipelines {
     /// Straight into the target, or gamma-encoded for FXAA.
     tonemap: wgpu::RenderPipeline,
     tonemap_encoded: wgpu::RenderPipeline,
+    /// The tone map's table of colours for this frame's grade and exposure.
+    tone_lut: wgpu::RenderPipeline,
     fxaa: wgpu::RenderPipeline,
     /// The picture as absolute radiance at half size, for the next frame's bounced light.
     history: wgpu::RenderPipeline,
@@ -123,7 +125,7 @@ struct PostPipelines {
 struct PassPipelines {
     /// Single-sampled films, drawn after resolving the scene and its reflections.
     rain_pipelines: Vec<wgpu::RenderPipeline>,
-    /// Indexed by `pipe_code`: 4 depth/blend kinds x culled x depth-biased.
+    /// Indexed by `pipe_code`: the kinds x without the PBR code x culled x depth-biased.
     pipelines: Vec<wgpu::RenderPipeline>,
     corona_pipeline: wgpu::RenderPipeline,
     /// Smoke particles (`[smoke]`): the corona sprite alpha-blended with the smoke texture.
@@ -172,6 +174,10 @@ pub struct Renderer {
     temporal: Option<TemporalState>,
     temporal_failed: bool,
     temporal_window: bool,
+    /// Strength of the glow around nightmap-lit surfaces, from `Settings::nightmap_glow`. The
+    /// renderer keeps it separately from the lighting so a view that is not the player's own
+    /// (a mirror, a photo, an off-screen picture) can leave it out.
+    nightmap_glow: f32,
     temporal_kept: Option<temporal::Runtime>,
     /// The upscaler failed while the card was out of memory: the options it was drawn with,
     /// tried once more when the texture budget has had its time (`retry_upscaler`), its
@@ -852,8 +858,12 @@ fn scene_scale_within(s: f32, max_scene: Option<(u32, u32)>, width: u32, height:
 /// Is `p` inside a vehicle's `[boundingbox]` (origin, heading in degrees, w l h cx cy cz)?
 /// The same box the shader keeps the weather out of, without its margins.
 fn point_in_vehicle_box(p: DVec3, (origin, heading, bb): &(DVec3, f64, [f32; 6])) -> bool {
-    let d = (p - *origin).as_vec3();
-    let (sh, ch) = (*heading as f32).to_radians().sin_cos();
+    point_in_turned_box(p, *origin, (*heading as f32).to_radians().sin_cos(), bb)
+}
+
+/// `point_in_vehicle_box` with the heading's sine and cosine given.
+fn point_in_turned_box(p: DVec3, origin: DVec3, (sh, ch): (f32, f32), bb: &[f32; 6]) -> bool {
+    let d = (p - origin).as_vec3();
     let x = d.x * ch - d.y * sh - bb[3];
     let y = d.x * sh + d.y * ch - bb[4];
     let z = d.z - bb[5];

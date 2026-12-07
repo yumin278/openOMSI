@@ -281,6 +281,7 @@ impl Pipelines {
         });
         let mut vehicle = Vec::new();
         for kind in 0..PIPE_KINDS {
+            let first = vehicle.len();
             for cull in [false, true] {
                 for _surface in [false, true] {
                     let mut primitive = one_sided_primitive(cull);
@@ -323,6 +324,9 @@ impl Pipelines {
                     }));
                 }
             }
+            // (the slots without the PBR code, and those without the dirt, take the same shading)
+            vehicle.extend_from_within(first..);
+            vehicle.extend_from_within(first..);
         }
         let chassis = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("puddle closed chassis"),
@@ -433,7 +437,7 @@ impl Targets {
         let pipelines = r.puddles.as_ref().unwrap();
         let size = trace_size(w, h, low);
         let source_depth = r.targets.ao.as_ref().unwrap().depth_view.texture().clone();
-        let hit_depth = r.device.create_texture(&wgpu::TextureDescriptor {
+        let hit_depth = r.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("puddle hit depth including glass"),
             size: wgpu::Extent3d {
                 width: w,
@@ -453,7 +457,7 @@ impl Targets {
         let hit_depth_view = hit_depth.create_view(&Default::default());
         let target = |label, (width, height)| {
             r.device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: wgpu::Extent3d {
                         width,
@@ -475,7 +479,7 @@ impl Targets {
         let vehicle_view = target("puddle player vehicle", size);
         let vehicle_depth = r
             .device
-            .create_texture(&wgpu::TextureDescriptor {
+            .tracked_texture(&wgpu::TextureDescriptor {
                 label: Some("puddle player vehicle depth"),
                 size: wgpu::Extent3d {
                     width: size.0,
@@ -766,7 +770,7 @@ impl Renderer {
         w: u32,
         h: u32,
         scene: &Scene,
-        batches: &[Batch],
+        batches: [&[Batch]; 2],
         draw_list: &[u32],
         lighting: &Lighting,
         camera: &Camera,
@@ -843,6 +847,8 @@ impl Renderer {
         if !omsi_cfg::flags::OMSI_NO_PUDDLE_GLASS_DEPTH.is_set()
             && batches
                 .iter()
+                .copied()
+                .flatten()
                 .any(|b| reflection_glass(&scene.materials[b.material as usize].uniform))
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -861,13 +867,15 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
-            encode_batches_filtered(
-                &mut pass,
-                scene,
-                batches,
-                |b| reflection_glass(&scene.materials[b.material as usize].uniform),
-                |pipe| &pipelines.glass[(pipe % 4 / 2) as usize],
-            );
+            for batches in batches {
+                encode_batches_filtered(
+                    &mut pass,
+                    scene,
+                    batches,
+                    |b| reflection_glass(&scene.materials[b.material as usize].uniform),
+                    |pipe| &pipelines.glass[(pipe % 4 / 2) as usize],
+                );
+            }
         }
         post_pass(
             encoder,
@@ -942,7 +950,7 @@ fn vehicle_origins(lighting: &Lighting, camera: &Camera) -> Vec<DVec3> {
 
 fn player_vehicle_batches(
     scene: &Scene,
-    batches: &[Batch],
+    batches: [&[Batch]; 2],
     list: &[u32],
     origins: &[DVec3],
 ) -> Vec<Batch> {
@@ -963,11 +971,11 @@ fn player_vehicle_batches(
         })
         .flat_map(|i| i.base..i.base + i.materials.len() as u32)
         .collect();
-    selected_entry_batches(batches, list, &entries)
+    selected_entry_batches(batches.into_iter().flatten(), list, &entries)
 }
 
-fn selected_entry_batches(
-    batches: &[Batch],
+fn selected_entry_batches<'a>(
+    batches: impl IntoIterator<Item = &'a Batch>,
     list: &[u32],
     entries: &std::collections::HashSet<u32>,
 ) -> Vec<Batch> {

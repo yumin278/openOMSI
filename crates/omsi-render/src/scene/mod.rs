@@ -194,6 +194,12 @@ pub struct Instance {
     pub(crate) slot_depth_caps: Vec<overlay::DepthCaps>,
 }
 
+impl Instance {
+    pub(crate) fn vehicle_part(&self) -> bool {
+        self.roof.is_some() && !self.blob && !self.surface
+    }
+}
+
 /// The rain the renderer draws round the camera (rain.wgsl): every drop is worked out on
 /// the GPU from these.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -256,7 +262,7 @@ pub struct Scene {
     pub(crate) corona_count: u32,
     /// What `corona_buf` holds (the bytes last written): the window's picture and its
     /// mirrors send the same coronas in a frame, and it is written once.
-    pub(crate) corona_sent: Vec<u8>,
+    pub(crate) corona_sent: Vec<crate::lighting::GpuCorona>,
     /// The frame's draw list (see `Batch`), shared by the shadow, prepass and main passes.
     pub(crate) draw_buf: Option<GpuArray>,
     pub(crate) camera_bind_group: Option<wgpu::BindGroup>,
